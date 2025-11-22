@@ -8,6 +8,7 @@ class Block {
         this.timestamp = timestamp; // 时间戳
         this.data = data; // 区块数据（如交易信息）
         this.previousHash = previousHash; // 前一区块的哈希
+        this.nonce = 0; // 新增：随机数，用于挖矿
         this.hash = this.calculateHash(); // 自身哈希
     }
 
@@ -17,15 +18,28 @@ class Block {
             this.index +
             this.previousHash +
             this.timestamp +
-            JSON.stringify(this.data)
+            JSON.stringify(this.data) +
+            this.nonce // 新增：包含nonce计算哈希
         ).toString();
     }
+    // 新增：挖矿方法，传入难度值
+    mineBlock(difficulty) {
+        while (this.hash.substring(0, difficulty) !== Array(difficulty + 1).join("0")) {
+            this.nonce++;
+            this.hash = this.calculateHash();
+        }
+        console.log(`区块挖矿成功：${this.hash}`);
+    }
 }
+
+
 
 // 区块链类：管理区块链表
 class Blockchain {
     constructor() {
         this.chain = [this.createGenesisBlock()]; // 初始化链，包含创世区块
+        this.difficulty = 2; // 新增：挖矿难度（数值越大，挖矿越难）
+        this.miningReward = 10; // 新增：挖矿奖励数量
     }
 
     // 创建创世区块（第一个区块，无前驱）
@@ -36,6 +50,18 @@ class Blockchain {
     // 获取最新区块
     getLatestBlock() {
         return this.chain[this.chain.length - 1];
+    }
+
+    // 新增：挖矿并奖励的方法
+    minePendingTransactions(miningRewardAddress) {
+        const newBlock = new Block(
+            this.chain.length,
+            new Date().toISOString(),
+            { reward: this.miningReward, recipient: miningRewardAddress }, // 挖矿奖励数据
+            this.getLatestBlock().hash
+        );
+        newBlock.mineBlock(this.difficulty); // 执行挖矿
+        this.chain.push(newBlock); // 将挖矿后的区块加入链
     }
 
     // 添加新区块到链中
@@ -67,9 +93,7 @@ class Blockchain {
 
 // 测试代码：创建一个简单的区块链
 let demoChain = new Blockchain();
-demoChain.addBlock(new Block(1, "2025-01-02", { amount: 5 }));
-demoChain.addBlock(new Block(2, "2025-01-03", { amount: 10 }));
-
-// 打印区块链信息
+console.log("开始挖矿...");
+demoChain.minePendingTransactions("wallet-address-07"); // 传入挖矿奖励地址
 console.log("区块链是否有效？" + demoChain.isChainValid());
 console.log(JSON.stringify(demoChain, null, 2));
