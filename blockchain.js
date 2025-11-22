@@ -1,12 +1,21 @@
 // 引入加密库（后续需安装）
 const CryptoJS = require('crypto-js');
 
+// 新增：交易类，定义交易结构
+class Transaction {
+    constructor(fromAddress, toAddress, amount) {
+        this.fromAddress = fromAddress;
+        this.toAddress = toAddress;
+        this.amount = amount;
+    }
+}
+
 // 区块类：每个区块包含索引、时间戳、数据、前一区块哈希、自身哈希
 class Block {
     constructor(index, timestamp, data, previousHash = '') {
         this.index = index; // 区块索引
         this.timestamp = timestamp; // 时间戳
-        this.data = data; // 区块数据（如交易信息）
+        this.transactions = transactions; // 修改：存储交易记录而非普通数据
         this.previousHash = previousHash; // 前一区块的哈希
         this.hash = this.calculateHash(); // 自身哈希
     }
@@ -17,7 +26,7 @@ class Block {
             this.index +
             this.previousHash +
             this.timestamp +
-            JSON.stringify(this.data)
+            JSON.stringify(this.transactions) // 修改：计算交易记录的哈希
         ).toString();
     }
 }
@@ -26,11 +35,12 @@ class Block {
 class Blockchain {
     constructor() {
         this.chain = [this.createGenesisBlock()]; // 初始化链，包含创世区块
+        this.pendingTransactions = []; // 新增：待确认的交易列表
     }
 
     // 创建创世区块（第一个区块，无前驱）
     createGenesisBlock() {
-        return new Block(0, "2025-01-01", "Genesis Block", "0");
+        return new Block(0, "2025-01-01", [], "0"); // 创世区块无交易
     }
 
     // 获取最新区块
@@ -38,12 +48,26 @@ class Blockchain {
         return this.chain[this.chain.length - 1];
     }
 
-    // 添加新区块到链中
-    addBlock(newBlock) {
-        newBlock.previousHash = this.getLatestBlock().hash; // 设置前一区块哈希
-        newBlock.hash = newBlock.calculateHash(); // 重新计算自身哈希
-        this.chain.push(newBlock); // 添加到链
+    // 新增：添加交易到待确认列表
+    addTransaction(transaction) {
+        if (!transaction.fromAddress || !transaction.toAddress) {
+            throw new Error("交易必须包含转出和转入地址！");
+        }
+        this.pendingTransactions.push(transaction);
     }
+
+    // 新增：打包待确认交易为新区块
+    minePendingTransactions() {
+        const newBlock = new Block(
+            this.chain.length,
+            new Date().toISOString(),
+            this.pendingTransactions,
+            this.getLatestBlock().hash
+        );
+        this.chain.push(newBlock);
+        this.pendingTransactions = []; // 清空待确认交易
+    }
+
 
     // 验证区块链是否有效（哈希是否正确、前向引用是否一致）
     isChainValid() {
@@ -65,11 +89,12 @@ class Blockchain {
     }
 }
 
-// 测试代码：创建一个简单的区块链
+// 测试交易功能
 let demoChain = new Blockchain();
-demoChain.addBlock(new Block(1, "2025-01-02", { amount: 5 }));
-demoChain.addBlock(new Block(2, "2025-01-03", { amount: 10 }));
-
-// 打印区块链信息
+// 添加两笔交易
+demoChain.addTransaction(new Transaction("wallet-1", "wallet-2", 5));
+demoChain.addTransaction(new Transaction("wallet-2", "wallet-1", 2));
+console.log("开始打包交易...");
+demoChain.minePendingTransactions();
 console.log("区块链是否有效？" + demoChain.isChainValid());
 console.log(JSON.stringify(demoChain, null, 2));
